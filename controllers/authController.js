@@ -1,45 +1,73 @@
 // controllers/authController.js
-const pool = require('../db');
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 
-exports.register = async (req, res) => {
-  const { nombre, email, password } = req.body;
-  try {
-    const hashed = await bcrypt.hash(password, 10);
-    await pool.query(
-      'INSERT INTO usuarios (nombre, email, password) VALUES (?, ?, ?)',
-      [nombre, email, hashed]
-    );
-    res.json({ ok: true, mensaje: 'Usuario registrado' });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Error al registrar usuario' });
-  }
+// --- LOGIN ---
+// (Usa los nombres de columna de tu foto: 'nombre_usuario' y 'contrasena')
+exports.login = function(query) {
+  return async function(req, res) {
+    const { usuario, contrasena } = req.body;
+
+    if (!usuario || !contrasena) {
+      return res.status(400).json({ message: 'Usuario y contraseña son requeridos.' });
+    }
+
+    try {
+      const sql = 'SELECT * FROM usuarios WHERE nombre = ?';
+      const usuarios = await query(sql, [usuario]);
+
+      if (usuarios.length === 0) {
+        return res.status(401).json({ message: 'Credenciales inválidas' });
+      }
+
+      const user = usuarios[0];
+      const match = await bcrypt.compare(contrasena, user.password);
+
+      if (!match) {
+        return res.status(401).json({ message: 'Credenciales inválidas' });
+      }
+
+      const token = jwt.sign(
+        { id: user.id, usuario: user.nombre},
+        'tu_secreto_aqui_preferiblemente_en_el_env',
+        { expiresIn: '8h' }
+      );
+
+      res.json({ message: 'Login exitoso', token: token });
+
+    } catch (err) {
+      console.error('Error en el login:', err);
+      res.status(500).json({ message: 'Error interno del servidor' });
+    }
+  };
 };
 
-exports.login = async (req, res) => {
-  const { email, password } = req.body;
+// --- REGISTER ---
+// (Usa los nombres de columna de tu foto: 'nombre_usuario', 'contrasena', 'rol')
+exports.register = function(query) {
+  return async function(req, res) {
+    const { usuario, contrasena } = req.body;
+    
+    if (!usuario || !contrasena) {
+      return res.status(400).json({ message: 'Usuario y contraseña son requeridos.' });
+    }
 
-  try {
-    const [rows] = await pool.query('SELECT * FROM usuarios WHERE email=?', [email]);
+    try {
+      const hash = await bcrypt.hash(contrasena, 10);
+      const rolPorDefecto = 'empleado';
+      
+      const sql = 'INSERT INTO usuarios (nombre_usuario, contrasena, rol) VALUES (?, ?, ?)';
+      
+      await query(sql, [usuario, hash, rolPorDefecto]);
+      
+      res.status(201).json({ message: 'Usuario registrado exitosamente' });
 
-    if (rows.length === 0)
-      return res.status(401).json({ error: 'Usuario no encontrado' });
-
-    const user = rows[0];
-
-    const valid = await bcrypt.compare(password, user.password);
-    if (!valid)
-      return res.status(401).json({ error: 'Contraseña incorrecta' });
-
-    res.json({
-      ok: true,
-      mensaje: 'Login exitoso',
-      usuario: { id: user.id, nombre: user.nombre }
-    });
-
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Error al iniciar sesión' });
-  }
+    } catch (err) {
+      console.error('Error en el registro:', err);
+      if (err.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ message: 'El nombre de usuario ya existe.' });
+      }
+      res.status(500).json({ message: 'Error al registrar usuario' });
+    }
+  };
 };

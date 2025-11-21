@@ -1,44 +1,45 @@
+// routes/productos.js
 const express = require('express');
+
 module.exports = (query) => {
-  const router = express.Router();
+  // --- 1. ¡¡AQUÍ ESTÁ EL PRIMER CAMBIO!! ---
+  // Le decimos al router que no sea "estricto" con las diagonales
+  const router = express.Router({ strict: false }); 
+  
+  // Obtenemos TODAS las funciones del controlador
+  const {
+    productosList,
+    obtenerProductoPorId,
+    obtenerProductoPorCodigo, // La que usa "Nueva Venta"
+    crearProducto,
+    actualizarProducto,
+    eliminarProducto
+  } = require('../controllers/productosController')(query);
+  // -----------------------------------------
 
-  // Listar productos
-  router.get('/', async (req, res) => {
-    const rows = await query('SELECT * FROM productos');
-    res.json(rows);
-  });
+  // --- RUTA PARA BUSCAR POR CÓDIGO DE BARRAS ---
+  router.get('/buscar/:codigo', obtenerProductoPorCodigo);
 
-  // Obtener un producto por ID
-  router.get('/:id', async (req, res) => {
-    const rows = await query('SELECT * FROM productos WHERE id = ?', [req.params.id]);
-    res.json(rows[0] || {});
-  });
 
-  // Crear producto
-  router.post('/', async (req, res) => {
-    const { codigo, nombre, descripcion, proveedor_id, costo, precio, stock, unidad } = req.body;
-    const result = await query(
-      'INSERT INTO productos (codigo,nombre,descripcion,proveedor_id,costo,precio,stock,unidad) VALUES (?,?,?,?,?,?,?,?)',
-      [codigo, nombre, descripcion, proveedor_id, costo, precio, stock, unidad]
-    );
-    res.json({ id: result.insertId });
-  });
+  // --- RUTAS CRUD ESTÁNDAR (basadas en ID primario) ---
+  
+  // GET /api/productos/ (Listar todos)
+  //
+  // === ¡¡AQUÍ ESTÁ EL SEGUNDO CAMBIO!! ===
+  // Quitamos el '?' que causaba el crash
+  router.get('/', productosList); 
+  
+  // POST /api/productos/ (Crear uno)
+  router.post('/', crearProducto);
 
-  // Actualizar producto
-  router.put('/:id', async (req, res) => {
-    const { codigo, nombre, descripcion, proveedor_id, costo, precio, stock, unidad } = req.body;
-    await query(
-      'UPDATE productos SET codigo=?,nombre=?,descripcion=?,proveedor_id=?,costo=?,precio=?,stock=?,unidad=? WHERE id=?',
-      [codigo, nombre, descripcion, proveedor_id, costo, precio, stock, unidad, req.params.id]
-    );
-    res.json({ ok: true });
-  });
+  // GET /api/productos/5 (Obtener uno por ID)
+  router.get('/:id', obtenerProductoPorId); 
+  
+  // PUT /api/productos/5 (Actualizar uno por ID)
+  router.put('/:id', actualizarProducto);
+  
+  // DELETE /api/productos/5 (Eliminar uno por ID)
+  router.delete('/:id', eliminarProducto);
 
-  // Eliminar producto
-  router.delete('/:id', async (req, res) => {
-    await query('DELETE FROM productos WHERE id=?', [req.params.id]);
-    res.json({ ok: true });
-  });
-
-  return router;
+  return router;
 };

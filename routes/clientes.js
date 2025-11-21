@@ -1,20 +1,14 @@
 const express = require('express');
+
 module.exports = (query) => {
   const router = express.Router();
 
-  router.get('/', async (req, res) => {
-    const rows = await query('SELECT * FROM clientes');
-    res.json(rows);
-  });
+  // Importar controlador
+  const { obtenerClientes, insertarCliente } = require('../controllers/clientesController')(query);
 
-  router.post('/', async (req, res) => {
-    const { nombre, telefono, email, direccion } = req.body;
-    const result = await query(
-      'INSERT INTO clientes (nombre, telefono, email, direccion) VALUES (?,?,?,?)',
-      [nombre, telefono, email, direccion]
-    );
-    res.json({ id: result.insertId });
-  });
+  // Rutas
+  router.get('/', obtenerClientes);
+  router.post('/', insertarCliente);
 
   return router;
 };
