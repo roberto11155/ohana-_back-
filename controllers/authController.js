@@ -13,7 +13,7 @@ exports.login = function(query) {
     }
 
     try {
-      const sql = 'SELECT * FROM usuarios WHERE nombre = ?';
+      const sql = 'SELECT * FROM usuarios WHERE nombre_usuario = ?';
       const usuarios = await query(sql, [usuario]);
 
       if (usuarios.length === 0) {
